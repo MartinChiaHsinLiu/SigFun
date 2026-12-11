@@ -51,9 +51,8 @@ sigCond <- function(seData, t2g, sigGenes, K = NULL, B = NULL,
     tst <- .scCondCore(inp$x, inp$s, inp$sets, inp$a, kk, B, NULL, BPPARAM)
     cmp <- .scCompetitiveCore(inp$x, inp$s, inp$setsFull, inp$a, kk$K,
         nRandom, NULL, BPPARAM)
+    seData <- .scStoreTest(seData, tst)
     md <- S4Vectors::metadata(seData)
-    md$sigCondTest <- tst$table
-    md$sigCondInfo <- tst$info
     md$sigCompetitive <- cmp
     if (layers) {
         md$sigLayers <- .scLayersCore(inp$x, inp$s, inp$a, kk$K, 200,

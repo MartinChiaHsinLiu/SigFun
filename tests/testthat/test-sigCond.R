@@ -125,3 +125,39 @@ test_that("input errors are reported", {
         B = 0, analytic = FALSE, BPPARAM = sp)), "B")
     expect_error(sigCondTest(list(), hm, SIG_GENES, K = 3))
 })
+
+test_that("sigCondToGsea feeds the existing plots", {
+    set.seed(7)
+    res <- suppressMessages(sigCond(seBin, hm, SIG_GENES, K = 3, B = 19,
+        nRandom = 9, layers = FALSE, BPPARAM = sp))
+    gd <- metadata(res)$sigCondGenes
+    expect_false(any(SIG_GENES %in% gd$gene))
+    expect_true(all(abs(gd$cor) <= 1))
+    tst <- metadata(res)$sigCondTest
+    sets <- metadata(res)$sigCondSets
+    sc <- setNames(gd$score, gd$gene)
+    expect_equal(unname(vapply(sets[tst$ID], function(g) sum(sc[g]),
+        numeric(1))), tst$stat, tolerance = 1e-8)
+    rp <- sigCondToGsea(res)
+    g <- metadata(rp)$gseaResult
+    expect_s4_class(g, "gseaResult")
+    expect_equal(nrow(g@result), nrow(metadata(res)$sigCond))
+    expect_true(all(c("NES", "core_enrichment", "significant") %in%
+        names(g@result)))
+    expect_equal(names(metadata(rp)$cor.df), c("gene", "cor", "pval"))
+    expect_true(all(sign(g@result$NES) == sign(g@result$enrichmentScore)))
+    expect_s3_class(barPlot(rp, topN = 3)[[1]], "ggplot")
+    expect_s3_class(dotPlot(rp, showCategory = 3)[[1]], "ggplot")
+    expect_error(sigCondToGsea(seBin), "sigCond")
+})
+
+test_that("forked workers give the same result as serial", {
+    skip_on_os("windows")
+    set.seed(8)
+    r1 <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
+        nRandom = 9, BPPARAM = sp))
+    set.seed(8)
+    r2 <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
+        nRandom = 9, BPPARAM = BiocParallel::MulticoreParam(2)))
+    expect_equal(metadata(r1)$sigCompetitive, metadata(r2)$sigCompetitive)
+})

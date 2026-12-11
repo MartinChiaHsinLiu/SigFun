@@ -8,6 +8,12 @@ Changes in version 0.99.12 (2026-12-11)
 + Binary signatures use a refitted conditional randomization test
   (logistic regression, Firth under separation); continuous signatures use
   the exact rotation p-value.
++ sigCondToGsea() converts the conditional results for the existing plot
+  functions (barPlot(), dotPlot(), cnetPlot(), heatPlot(), emapPlot(),
+  treePlot(), upsetPlot(), chordPlot(), ridgePlot(), gseaPlot(),
+  lollipopPlot()).
++ Resampling with forked workers (MulticoreParam) sets a multi-threaded
+  OpenMP BLAS to one thread (RhpcBLASctl, Suggests) to avoid deadlocks.
 + New data set SIG_GENES (MammaPrint genes of the demo data).
 + sig2Fun() and sigCor() are unchanged.
 

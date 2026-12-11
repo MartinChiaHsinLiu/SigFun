@@ -45,7 +45,7 @@
     }
     ystar <- matrix(as.numeric(stats::runif(n * nb) < su$ph), n, nb)
     idx <- split(seq_len(nb), ceiling(seq_len(nb) / 25))
-    e <- BiocParallel::bplapply(idx, function(j, ystar, d) {
+    e <- .scBplapply(idx, function(j, ystar, d) {
         vapply(j, function(i) {
             ystar[, i] - .scLogitFit(ystar[, i], d)$p
         }, numeric(nrow(d)))
@@ -89,7 +89,23 @@
     list(B = as.integer(B), analytic = analytic, minority = minority)
 }
 
-## Core test on matrices; returns the result table and the run info.
+## Gene-level view (for plotting): conditional correlation of every gene
+## outside A with S given Z, an approximate t-test p-value and the gene's
+## share of T_G (u_g^2 / ||r||^2; T_G is the sum over the set).
+.scGeneLevel <- function(su, a, genes) {
+    keep <- .scKeep(ncol(su$res), a)
+    u <- drop(crossprod(su$res[, keep, drop = FALSE], su$r))
+    nr <- sqrt(sum(su$r^2))
+    cr <- u / (sqrt(colSums(su$res[, keep, drop = FALSE]^2)) * nr)
+    df <- nrow(su$d) - ncol(su$d) - 1
+    tt <- cr * sqrt(df / pmax(1 - cr^2, 1e-12))
+    data.frame(gene = genes[keep], cor = cr,
+        pval = 2 * stats::pt(-abs(tt), df), score = u^2 / nr^2,
+        row.names = NULL)
+}
+
+## Core test on matrices; returns the result table, the run info, the
+## gene-level view and the tested sets (gene IDs).
 .scCondCore <- function(x, s, sets, a, kk, B, analytic, BPPARAM) {
     xs <- .scCenter(x)
     df <- .scTestDefaults(s, kk$K, B, analytic)
@@ -113,7 +129,10 @@
         fit = su$fitMethod, r2Glob = su$r2Glob, minority = df$minority,
         B = df$B, method = if (su$binary && df$B > 0) "CRT" else
             if (su$binary) "score" else "rotation")
-    list(table = out[order(out$pvalue, -out$stat), ], info = info)
+    genes <- colnames(xs)
+    list(table = out[order(out$pvalue, -out$stat), ], info = info,
+        genes = .scGeneLevel(su, a, genes),
+        sets = lapply(sets, function(g) genes[g]))
 }
 
 #' @title Conditional Signature-Function Test
@@ -152,7 +171,7 @@
 #' the signature genes) are skipped. Defaults 10 and 500.
 #' @param BPPARAM A \code{BiocParallelParam} for the CRT refits.
 #'
-#' @return \code{seData} with two \code{metadata} entries:
+#' @return \code{seData} with these \code{metadata} entries:
 #' \code{sigCondTest}, a data frame with \code{ID}, \code{setSize},
 #' \code{stat} (share of the residual signature variance aligned with the
 #' set), \code{pvalue} (CRT for a binary, rotation for a continuous
@@ -161,6 +180,11 @@
 #' with \code{K}, \code{kRule}, \code{binary}, \code{fit} (\code{"ml"},
 #' \code{"firth"} or \code{"ols"}), \code{r2Glob} (share of the signature
 #' variance explained by Z), \code{minority}, \code{B} and \code{method}.
+#' Two further entries are used by \code{\link{sigCondToGsea}} for plotting:
+#' \code{sigCondGenes}, a data frame with \code{gene}, \code{cor} (the
+#' gene's correlation with S after removing Z), \code{pval} (approximate
+#' t-test) and \code{score} (the gene's contribution to \code{stat}), and
+#' \code{sigCondSets}, the tested gene sets without the signature genes.
 #'
 #' @details For a binary signature, P(S = 1 | Z) is fitted by logistic
 #' regression (Firth's penalized likelihood when the classes are
@@ -197,7 +221,16 @@ sigCondTest <- function(seData, t2g, sigGenes, K = NULL, B = NULL,
     kk <- .scResolveK(.scCenter(inp$x), inp$a, K)
     res <- .scCondCore(inp$x, inp$s, inp$sets, inp$a, kk, B, analytic,
         BPPARAM)
-    S4Vectors::metadata(seData)$sigCondTest <- res$table
-    S4Vectors::metadata(seData)$sigCondInfo <- res$info
+    .scStoreTest(seData, res)
+}
+
+## Writes the outputs of .scCondCore into metadata.
+.scStoreTest <- function(seData, res) {
+    md <- S4Vectors::metadata(seData)
+    md$sigCondTest <- res$table
+    md$sigCondInfo <- res$info
+    md$sigCondGenes <- res$genes
+    md$sigCondSets <- res$sets
+    S4Vectors::metadata(seData) <- md
     seData
 }

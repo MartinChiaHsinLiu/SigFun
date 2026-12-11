@@ -28,7 +28,8 @@ Imports: clusterProfiler, S4Vectors, BiocParallel, CompQuadForm, lpSolve,
          forcats, igraph, yulab.utils, BiocGenerics, ggtangle, SummarizedExperiment, 
          cowplot, data.table, fgsea, methods, rlang, ggfun,magrittr, ggridges, 
          ggtree, viridisLite, grid, aplot, ggrepel, reshape2, ggnewscale, gridExtra
-Suggests: DT, devtools, roxygen2, rmarkdown, testthat (>= 3.0.0), knitr, tidyverse, BiocStyle, ape
+Suggests: DT, devtools, roxygen2, rmarkdown, testthat (>= 3.0.0), knitr, tidyverse, BiocStyle, ape,
+    RhpcBLASctl
 Additional_repositories: https://bioconductor.org/packages/release/bioc
 VignetteBuilder: knitr
 Enhances: BiocManager, pandoc
@@ -64,6 +65,7 @@ Collate:
     'sigCond-utils.R'
     'sigCond.R'
     'sigCondTest.R'
+    'sigCondToGsea.R'
     'sigFun.R'
     'sigGlobal.R'
     'sigLayers.R'

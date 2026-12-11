@@ -43,7 +43,7 @@
             function(i) pool[sample.int(length(pool), length(a))])
     }
     binary <- .scIsBinary(s)
-    tr <- BiocParallel::bplapply(randomGenes, function(g) {
+    tr <- .scBplapply(randomGenes, function(g) {
         sg <- .scRandomSignature(zs, g, binary, sum(s))
         .scSignatureStat(xs, sg, g, m, K)
     }, BPPARAM = BPPARAM)

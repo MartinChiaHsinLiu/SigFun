@@ -124,3 +124,27 @@
     list(x = xs$x, s = xs$s, a = a, sets = sets, setsFull = full,
         binary = .scIsBinary(xs$s))
 }
+
+## bplapply for the resampling steps. Forked workers (MulticoreParam, the
+## default on Linux and macOS) can deadlock in a multi-threaded OpenMP BLAS
+## that the parent has already used, so the BLAS and OpenMP threads are set
+## to 1 while forked workers run (needs RhpcBLASctl; restored afterwards).
+.scBplapply <- function(X, FUN, ..., BPPARAM) {
+    forked <- methods::is(BPPARAM, "MulticoreParam") &&
+        BiocParallel::bpnworkers(BPPARAM) > 1
+    if (forked && requireNamespace("RhpcBLASctl", quietly = TRUE)) {
+        nb <- RhpcBLASctl::blas_get_num_procs()
+        no <- RhpcBLASctl::omp_get_max_threads()
+        RhpcBLASctl::blas_set_num_threads(1)
+        RhpcBLASctl::omp_set_num_threads(1)
+        on.exit({
+            RhpcBLASctl::blas_set_num_threads(nb)
+            RhpcBLASctl::omp_set_num_threads(no)
+        })
+    } else if (forked) {
+        cli::cli_inform(c("i" = "If this step stalls with a multi-threaded
+            BLAS, install {.pkg RhpcBLASctl} or set OMP_NUM_THREADS=1."),
+            .frequency = "once", .frequency_id = "scBlas")
+    }
+    BiocParallel::bplapply(X, FUN, ..., BPPARAM = BPPARAM)
+}

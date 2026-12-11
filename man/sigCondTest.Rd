@@ -54,7 +54,7 @@ the signature genes) are skipped. Defaults 10 and 500.}
 \item{BPPARAM}{A \code{BiocParallelParam} for the CRT refits.}
 }
 \value{
-\code{seData} with two \code{metadata} entries:
+\code{seData} with these \code{metadata} entries:
 \code{sigCondTest}, a data frame with \code{ID}, \code{setSize},
 \code{stat} (share of the residual signature variance aligned with the
 set), \code{pvalue} (CRT for a binary, rotation for a continuous
@@ -63,6 +63,11 @@ signature), \code{p.adjust} (Benjamini-Hochberg) and, when computed,
 with \code{K}, \code{kRule}, \code{binary}, \code{fit} (\code{"ml"},
 \code{"firth"} or \code{"ols"}), \code{r2Glob} (share of the signature
 variance explained by Z), \code{minority}, \code{B} and \code{method}.
+Two further entries are used by \code{\link{sigCondToGsea}} for plotting:
+\code{sigCondGenes}, a data frame with \code{gene}, \code{cor} (the
+gene's correlation with S after removing Z), \code{pval} (approximate
+t-test) and \code{score} (the gene's contribution to \code{stat}), and
+\code{sigCondSets}, the tested gene sets without the signature genes.
 }
 \description{
 Tests, for every gene set G, whether the signature S is

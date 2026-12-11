@@ -148,12 +148,40 @@ The MammaPrint class in these HER2-positive tumours is less tied to the
 global axes than random signatures (`global`, `pLow`) and more tied to
 local co-expression (`neighbourhood`, `pHigh`).
 
+# Plots
+
+`sigCondToGsea()` converts the conditional results into the layout that
+`sig2Fun()` writes, so the SigFun plot functions draw them. The ranked gene
+list is each gene's correlation with the signature after removing the
+global axes; `NES` is the signed normal score of the conditional p-value
+(sign = mean conditional correlation of the set), and `core_enrichment`
+holds the genes that account for half of the set statistic. The test
+itself is not directional, so the sign is a summary only.
+
+```{r plots, message=FALSE, fig.width=7, fig.height=5}
+set.seed(1)
+res <- sigCond(seData, hallmark, SIG_GENES, B = 499, nRandom = 199,
+    layers = FALSE, BPPARAM = BiocParallel::SerialParam())
+resPlot <- sigCondToGsea(res)
+barPlot(resPlot, topN = 6)$barPlot
+```
+
+```{r cnet, message=FALSE, fig.width=7, fig.height=6}
+cnetPlot(resPlot, showCategory = 2, color = "cor")
+```
+
+Keep the `sig2Fun()` output in its own object to compare the two analyses;
+`sigCondToGsea()` replaces `gseaResult` and `cor.df`.
+
 # Parallel computing
 
 The resampling steps accept a `BiocParallelParam`, for example
 `BPPARAM = BiocParallel::MulticoreParam(8)`. Random numbers are drawn
 before the parallel step, so results with a given `set.seed()` do not
-depend on the back end or the number of workers.
+depend on the back end or the number of workers. With forked workers
+(`MulticoreParam`) and a multi-threaded OpenMP BLAS, the BLAS is set to
+one thread while the workers run; this needs the `r BiocStyle::CRANpkg(
+"RhpcBLASctl")` package.
 
 # Session information
 

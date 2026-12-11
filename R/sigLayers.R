@@ -74,7 +74,7 @@
     draws <- lapply(seq_len(nRandom),
         function(i) pool[sample.int(length(pool), length(a))])
     binary <- .scIsBinary(s)
-    rnd <- BiocParallel::bplapply(draws, function(g) {
+    rnd <- .scBplapply(draws, function(g) {
         .scLayersOne(xs, .scRandomSignature(zs, g, binary, sum(s)), g, K)
     }, BPPARAM = BPPARAM)
     tab <- .scLayersTable(obs, do.call(rbind, rnd))
