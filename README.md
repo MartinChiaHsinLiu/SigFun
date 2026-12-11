@@ -28,6 +28,8 @@
 
 -   **Custom Gene Ranking** - Plug in your own gene-level stats (e.g., `log2FC`, `zscore`) by attaching a `cor.df` and setting `ranking.method`. *Use when you already computed rankings externally.*
 
+-   **Conditional Analysis** (`sigCond`) - Tests each gene set for association with the signature after removing the global expression axes (proliferation, ER, immune), and compares it with random signatures of the same size. *Use when you want the functions specific to your signature rather than those shared by any signature aligned with a global axis.*
+
 ## Installation
 
 ### Prerequisites
@@ -160,6 +162,18 @@ GSEA_result %>%
     dplyr::arrange(NES) %>%
     dplyr::select(ID, Description, NES, pvalue, p.adjust, qvalue) %>%
     head(10)
+```
+
+### Conditional Analysis (new in 0.99.12)
+
+``` r
+# Signature genes are needed: they are removed from the global axes and from every gene set
+data("SIG_GENES")
+hallmark <- t2g[grepl("^HALLMARK", t2g$gs_name), ]
+set.seed(1)
+res <- sigCond(GSE181574.sigfun, hallmark, SIG_GENES,
+               BPPARAM = BiocParallel::MulticoreParam(4))
+head(S4Vectors::metadata(res)$sigCond)   # significant = conditional test and random-signature comparison
 ```
 
 ### Visualization

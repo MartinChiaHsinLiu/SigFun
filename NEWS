@@ -1,2 +1,15 @@
+Changes in version 0.99.12 (2026-12-11)
++ New conditional workflow: sigCond() tests every gene set for association
+  with the signature after removing the global expression axes (top-K
+  principal components of the genes outside the signature), so results are
+  no longer driven by proliferation, ER or immune axes that move thousands
+  of genes. Building blocks: sigChooseK(), sigCondTest(), sigCompetitive(),
+  sigGlobal(), sigLayers().
++ Binary signatures use a refitted conditional randomization test
+  (logistic regression, Firth under separation); continuous signatures use
+  the exact rotation p-value.
++ New data set SIG_GENES (MammaPrint genes of the demo data).
++ sig2Fun() and sigCor() are unchanged.
+
 Changes in version 0.99.0 (2025-02-11)
 + Submitted to Bioconductor

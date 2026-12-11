@@ -1,7 +1,7 @@
 Package: SigFun
 Type: Package
 Title: SigFun
-Version: 0.99.11.9001
+Version: 0.99.12
 Authors@R: c(
     person("Wei-Chung", "Cheng", email="chenglabomics@gmail.com", 
     role = c("aut","cre","cph","fnd"), 
@@ -22,7 +22,8 @@ LazyData: FALSE
 biocViews: Software, BiologicalQuestion, FunctionalPrediction, Pathways, BiomedicalInformatics, Reactome, KEGG, GeneSetEnrichment
 Depends:
     R (>= 4.4.0)
-Imports: clusterProfiler, S4Vectors, dplyr, ggplot2, ggpubr, tibble, tidyr, 
+Imports: clusterProfiler, S4Vectors, BiocParallel, CompQuadForm, lpSolve,
+        Matrix, dplyr, ggplot2, ggpubr, tibble, tidyr, 
          scales, stringr, DOSE, GseaVis, circlize, cli, enrichplot (>= 1.26.6), 
          forcats, igraph, yulab.utils, BiocGenerics, ggtangle, SummarizedExperiment, 
          cowplot, data.table, fgsea, methods, rlang, ggfun,magrittr, ggridges, 
@@ -56,7 +57,16 @@ Collate:
     'sigCor.R'
     'utility.R'
     'sig2Fun.R'
+    'sigChooseK.R'
+    'sigCompetitive.R'
+    'sigCond-logit.R'
+    'sigCond-pvalue.R'
+    'sigCond-utils.R'
+    'sigCond.R'
+    'sigCondTest.R'
     'sigFun.R'
+    'sigGlobal.R'
+    'sigLayers.R'
     'treePlot.R'
     'upsetPlot.R'
     'utils-plot.R'

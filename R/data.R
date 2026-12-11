@@ -91,3 +91,19 @@ NULL
 #' @keywords datasets
 NULL
 
+
+#' MammaPrint Signature Genes
+#'
+#' @name SIG_GENES
+#' @aliases SIG_GENES
+#' @docType data
+#' @description Ensembl gene IDs of the MammaPrint 70-gene signature that
+#' are present in \code{expr.data} (59 genes). \code{SIG_MAT$value} is the
+#' MammaPrint class of the same samples (1 = MP2, 0 = MP1). Used as
+#' \code{sigGenes} by \code{\link{sigCond}} and related functions, which
+#' remove these genes from the global axes and from every gene set.
+#' @usage data("SIG_GENES")
+#' @format A character vector of length 59.
+#' @examples data(SIG_GENES)
+#' @keywords datasets
+NULL

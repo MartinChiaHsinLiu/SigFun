@@ -1,0 +1,127 @@
+library(testthat)
+library(SummarizedExperiment)
+library(S4Vectors)
+library(SigFun)
+
+data("expr.data")
+data("SIG_MAT")
+data("SIG_GENES")
+data("t2g")
+
+## Small problem: the signature genes, the HALLMARK genes of six sets and
+## 1500 other genes, all 127 samples.
+hm <- t2g[t2g$gs_name %in% c("HALLMARK_E2F_TARGETS",
+    "HALLMARK_G2M_CHECKPOINT", "HALLMARK_HYPOXIA", "HALLMARK_APOPTOSIS",
+    "HALLMARK_MYOGENESIS", "HALLMARK_ADIPOGENESIS"), ]
+set.seed(11)
+keep <- unique(c(SIG_GENES, intersect(hm$ensembl_gene, rownames(expr.data)),
+    sample(rownames(expr.data), 1500)))
+x <- as.matrix(expr.data)[keep, ]
+seBin <- SummarizedExperiment(assays = list(abundance = x),
+    colData = DataFrame(SIG_MAT))
+seCon <- seBin
+seCon$value <- as.numeric(scale(colMeans(x[SIG_GENES, ], na.rm = TRUE)))
+sp <- BiocParallel::SerialParam()
+
+test_that("sigChooseK returns a capped K and the three rules", {
+    set.seed(1)
+    kk <- suppressMessages(sigChooseK(seBin, SIG_GENES, nPerm = 5))
+    expect_true(kk$K >= 1 && kk$K <= floor(ncol(x) / 5))
+    expect_equal(kk$rule, "BN")
+    expect_true(all(c("PA", "BN", "ER") %in% names(kk)))
+})
+
+test_that("binary signature: CRT only by default", {
+    set.seed(2)
+    res <- suppressMessages(sigCondTest(seBin, hm, SIG_GENES, K = 3,
+        B = 49, BPPARAM = sp))
+    tab <- metadata(res)$sigCondTest
+    info <- metadata(res)$sigCondInfo
+    expect_s3_class(tab, "data.frame")
+    expect_equal(nrow(tab), 6)
+    expect_false("pvalueScore" %in% names(tab))
+    expect_true(all(tab$pvalue > 0 & tab$pvalue <= 1))
+    expect_equal(min(tab$pvalue), 1 / 50)
+    expect_equal(info$method, "CRT")
+    expect_true(info$binary)
+})
+
+test_that("binary signature: analytic score p on request, no resampling", {
+    res <- suppressMessages(sigCondTest(seBin, hm, SIG_GENES, K = 3, B = 0,
+        analytic = TRUE, BPPARAM = sp))
+    tab <- metadata(res)$sigCondTest
+    expect_equal(tab$pvalue, tab$pvalueScore)
+    expect_equal(metadata(res)$sigCondInfo$method, "score")
+})
+
+test_that("small minority group triggers a warning", {
+    se3 <- seBin
+    v <- numeric(ncol(se3))
+    v[seq_len(3)] <- 1
+    se3$value <- v
+    set.seed(3)
+    expect_warning(suppressMessages(sigCondTest(se3, hm, SIG_GENES, K = 5,
+        B = 9, BPPARAM = sp)), "fewer than K")
+})
+
+test_that("continuous signature: rotation p by default", {
+    res <- suppressMessages(sigCondTest(seCon, hm, SIG_GENES, K = 3,
+        BPPARAM = sp))
+    tab <- metadata(res)$sigCondTest
+    expect_equal(metadata(res)$sigCondInfo$method, "rotation")
+    expect_false("pvalueMC" %in% names(tab))
+    expect_true(all(tab$pvalue > 0 & tab$pvalue <= 1))
+})
+
+test_that("sigCompetitive is reproducible with given random genes", {
+    set.seed(4)
+    rg <- lapply(seq_len(9), function(i) sample(nrow(x), length(SIG_GENES)))
+    rg <- lapply(rg, setdiff, match(SIG_GENES, rownames(x)))
+    r1 <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
+        randomGenes = rg, BPPARAM = sp))
+    r2 <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
+        randomGenes = rg, BPPARAM = sp))
+    expect_identical(metadata(r1)$sigCompetitive,
+        metadata(r2)$sigCompetitive)
+    expect_true(all(metadata(r1)$sigCompetitive$pComp >= 0.1))
+})
+
+test_that("sigLayers shares add up to one", {
+    set.seed(5)
+    res <- suppressMessages(sigLayers(seBin, SIG_GENES, K = 3, nRandom = 5,
+        BPPARAM = sp))
+    tab <- metadata(res)$sigLayers
+    expect_equal(sum(tab$observed[1:3]), 1, tolerance = 1e-8)
+    expect_equal(tab$layer, c("global", "neighbourhood", "specific",
+        "h2Local"))
+})
+
+test_that("sigGlobal describes K axes", {
+    res <- suppressMessages(sigGlobal(seBin, SIG_GENES, K = 3, t2g = hm))
+    tab <- metadata(res)$sigGlobal
+    expect_equal(nrow(tab), 3)
+    expect_true(all(diff(tab$r2Cum) >= 0))
+    expect_type(tab$topSets, "character")
+})
+
+test_that("sigCond merges the test and the random comparison", {
+    set.seed(6)
+    res <- suppressMessages(sigCond(seBin, hm, SIG_GENES, K = 3, B = 19,
+        nRandom = 9, layers = FALSE, BPPARAM = sp))
+    tab <- metadata(res)$sigCond
+    expect_true(all(c("pvalue", "p.adjust", "pZ", "pZ.adjust",
+        "significant") %in% names(tab)))
+    expect_type(tab$significant, "logical")
+    expect_true(all(c("sigCondTest", "sigCompetitive") %in%
+        names(metadata(res))))
+})
+
+test_that("input errors are reported", {
+    expect_error(suppressMessages(sigCondTest(seBin, hm, "not_a_gene",
+        K = 3, BPPARAM = sp)), "sigGenes")
+    expect_error(suppressMessages(sigCondTest(seBin, hm, SIG_GENES,
+        K = 3, sigCol = "missing", BPPARAM = sp)), "colData")
+    expect_error(suppressMessages(sigCondTest(seBin, hm, SIG_GENES, K = 3,
+        B = 0, analytic = FALSE, BPPARAM = sp)), "B")
+    expect_error(sigCondTest(list(), hm, SIG_GENES, K = 3))
+})

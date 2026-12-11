@@ -1,0 +1,162 @@
+---
+title: "Conditional Signature-to-Function Analysis"
+package: SigFun
+output:
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+date: "`r Sys.Date()`"
+vignette: >
+  %\VignetteIndexEntry{Conditional Analysis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r style, echo=FALSE, results='asis'}
+BiocStyle::markdown(css.files = c('custom.css'))
+knitr::opts_chunk$set(collapse=TRUE, comment="#>")
+```
+
+# Why a conditional analysis
+
+`sig2Fun()` ranks every gene by its correlation with the signature and runs
+GSEA on that ranking. In tumour transcriptomes a few global axes, such as
+proliferation, ER status or immune infiltration, move thousands of genes at
+once. A signature that is aligned with one of these axes is then correlated
+with all the pathways on that axis, and almost any signature, even a random
+set of genes, "enriches" the same list of pathways.
+
+`sigCond()` asks a narrower question: after the global axes are removed, is
+the signature still associated with the genes of a pathway? It differs from
+correlation ranking plus GSEA in three ways.
+
+1. **Global axes.** Z, the top K principal components of the expression
+   matrix without the signature genes, is removed from both the signature
+   and the genes. The null hypothesis for gene set G is that S is
+   independent of the genes of G given Z.
+2. **What is resampled.** GSEA permutes genes and asks whether the set looks
+   like a random set of genes on the ranked list. `sigCond()` resamples the
+   signature across samples (a conditional randomization test for a binary
+   signature, an exact rotation test for a continuous one), so the p-value
+   is about the samples.
+3. **Self-inclusion.** The signature genes are removed from Z and from
+   every gene set, so the signature cannot find itself.
+
+Each set is also compared with random signatures of the same size
+(`sigCompetitive()`): after removing the global axes, most composite scores
+are still associated with some pathways, and this comparison keeps the sets
+that are more strongly tied to this signature than to an arbitrary one.
+
+# Data
+
+The demo data are 127 HER2-positive breast tumours (GSE181574) with the
+MammaPrint class in `SIG_MAT$value` (1 = MP2, 0 = MP1) and the MammaPrint
+genes in `SIG_GENES`. Expression is on a log scale; gene IDs are Ensembl IDs, as in
+the TERM2GENE table `t2g`. Missing expression values are replaced by the
+gene mean.
+
+```{r data, message=FALSE}
+library(SigFun)
+library(SummarizedExperiment)
+data("expr.data")
+data("SIG_MAT")
+data("SIG_GENES")
+data("t2g")
+seData <- SummarizedExperiment(
+    assays = list(abundance = as.matrix(expr.data)),
+    colData = S4Vectors::DataFrame(SIG_MAT))
+hallmark <- t2g[grepl("^HALLMARK", t2g$gs_name), ]
+length(SIG_GENES)
+table(seData$value)
+```
+
+# One call: `sigCond()`
+
+The number of resamples and random signatures below is reduced to keep the
+vignette fast; the defaults are `B = 1999` and `nRandom = 999`.
+
+```{r sigCond, message=FALSE}
+set.seed(1)
+res <- sigCond(seData, hallmark, SIG_GENES, B = 499, nRandom = 199,
+    layers = FALSE, BPPARAM = BiocParallel::SerialParam())
+S4Vectors::metadata(res)$sigCondInfo[c("K", "kRule", "fit", "r2Glob")]
+head(S4Vectors::metadata(res)$sigCond, 6)
+```
+
+`K` is chosen by the Bai-Ng criterion (parallel analysis with fewer than 60
+samples) and is at most n / 5. `r2Glob` is the share of the signature
+variance explained by the global axes. In the result table, `pvalue` and
+`p.adjust` belong to the conditional test, `pZ` and `pZ.adjust` to the
+comparison with random signatures, and `significant` requires both adjusted
+p-values below 0.05.
+
+# Step by step
+
+## Number of global axes
+
+```{r chooseK, message=FALSE}
+set.seed(2)
+kk <- sigChooseK(seData, SIG_GENES)
+kk[c("K", "rule", "PA", "BN", "ER")]
+```
+
+## What the global axes are
+
+```{r global, message=FALSE}
+res <- sigGlobal(seData, SIG_GENES, K = kk$K, t2g = hallmark)
+S4Vectors::metadata(res)$sigGlobal[, c("pc", "varShare", "corSig",
+    "r2Cum", "topSets")]
+```
+
+## Conditional test
+
+For a binary signature only the conditional randomization test is
+reported by default: the logistic model of S on Z is refitted for every
+resampled signature (Firth's penalized likelihood if the groups are
+separated). The asymptotic score p-value is available with
+`analytic = TRUE` but is anti-conservative in small samples. A warning is
+given when the smaller group has fewer samples than K.
+
+```{r test, message=FALSE}
+set.seed(3)
+res <- sigCondTest(seData, hallmark, SIG_GENES, K = kk$K, B = 499,
+    BPPARAM = BiocParallel::SerialParam())
+head(S4Vectors::metadata(res)$sigCondTest, 5)
+```
+
+## Comparison with random signatures
+
+```{r competitive, message=FALSE}
+set.seed(4)
+res <- sigCompetitive(seData, hallmark, SIG_GENES, K = kk$K, nRandom = 199,
+    BPPARAM = BiocParallel::SerialParam())
+head(S4Vectors::metadata(res)$sigCompetitive[order(-S4Vectors::metadata(
+    res)$sigCompetitive$z), ], 5)
+```
+
+## Global, neighbourhood and specific layers
+
+```{r layers, message=FALSE}
+set.seed(5)
+res <- sigLayers(seData, SIG_GENES, K = kk$K, nRandom = 49,
+    BPPARAM = BiocParallel::SerialParam())
+S4Vectors::metadata(res)$sigLayers
+```
+
+The MammaPrint class in these HER2-positive tumours is less tied to the
+global axes than random signatures (`global`, `pLow`) and more tied to
+local co-expression (`neighbourhood`, `pHigh`).
+
+# Parallel computing
+
+The resampling steps accept a `BiocParallelParam`, for example
+`BPPARAM = BiocParallel::MulticoreParam(8)`. Random numbers are drawn
+before the parallel step, so results with a given `set.seed()` do not
+depend on the back end or the number of workers.
+
+# Session information
+
+```{r session}
+sessionInfo()
+```
