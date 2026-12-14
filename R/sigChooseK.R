@@ -23,12 +23,14 @@
 }
 
 ## Default K: Bai-Ng for n >= 60, parallel analysis for n < 60 (Bai-Ng picks
-## K close to n at n = 40), at least 1 and at most floor(n / 5).
+## K close to n at n = 40), at least 0 and at most floor(n / 5). K = 0
+## (no global axis) is allowed: forcing K = 1 when there is no global axis
+## inflates the type I error (Aim 4.1 simulation).
 .scDefaultK <- function(xk, nPerm = 20) {
     n <- nrow(xk)
     kk <- .scChooseK(xk, nPerm = nPerm)
     rule <- if (n < 60) "PA" else "BN"
-    list(K = as.integer(min(max(kk[[rule]], 1), floor(n / 5))), rule = rule,
+    list(K = as.integer(min(max(kk[[rule]], 0), floor(n / 5))), rule = rule,
         PA = kk$PA, BN = kk$BN, ER = kk$ER, eigen = kk$eigen)
 }
 
@@ -50,7 +52,8 @@
 #' Default 20.
 #'
 #' @return A list with \code{K} (the default: BN when there are at least 60
-#' samples, PA otherwise, at least 1 and at most floor(n / 5)), \code{rule}
+#' samples, PA otherwise, at most floor(n / 5); 0 means no global axis is
+#' removed), \code{rule}
 #' (the rule behind \code{K}), \code{PA}, \code{BN}, \code{ER} (the
 #' uncapped values of each rule) and \code{eigen} (sample-space eigenvalues).
 #'

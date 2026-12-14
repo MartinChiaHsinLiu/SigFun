@@ -14,6 +14,8 @@ Changes in version 0.99.12 (2026-12-11)
   lollipopPlot()).
 + Resampling with forked workers (MulticoreParam) sets a multi-threaded
   OpenMP BLAS to one thread (RhpcBLASctl, Suggests) to avoid deadlocks.
++ The default K can be 0 (no global axis): forcing K = 1 when the data
+  have no global axis inflates the type I error.
 + New data set SIG_GENES (MammaPrint genes of the demo data).
 + sig2Fun() and sigCor() are unchanged.
 

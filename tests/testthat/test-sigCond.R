@@ -26,7 +26,7 @@ sp <- BiocParallel::SerialParam()
 test_that("sigChooseK returns a capped K and the three rules", {
     set.seed(1)
     kk <- suppressMessages(sigChooseK(seBin, SIG_GENES, nPerm = 5))
-    expect_true(kk$K >= 1 && kk$K <= floor(ncol(x) / 5))
+    expect_true(kk$K >= 0 && kk$K <= floor(ncol(x) / 5))
     expect_equal(kk$rule, "BN")
     expect_true(all(c("PA", "BN", "ER") %in% names(kk)))
 })
@@ -160,4 +160,22 @@ test_that("forked workers give the same result as serial", {
     r2 <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
         nRandom = 9, BPPARAM = BiocParallel::MulticoreParam(2)))
     expect_equal(metadata(r1)$sigCompetitive, metadata(r2)$sigCompetitive)
+})
+
+test_that("K = 0 (no global axis) works throughout", {
+    set.seed(5)
+    noise <- matrix(rnorm(80 * 300), 300, 80,
+        dimnames = list(paste0("g", seq_len(300)), NULL))
+    se0 <- SummarizedExperiment(assays = list(abundance = noise),
+        colData = DataFrame(value = colMeans(noise[1:10, ])))
+    t0 <- data.frame(gs_name = rep(c("S1", "S2"), each = 20),
+        ensembl_gene = paste0("g", 11:50))
+    kk <- suppressMessages(sigChooseK(se0, paste0("g", 1:10), nPerm = 5))
+    expect_equal(kk$K, 0L)
+    res <- suppressMessages(sigCond(se0, t0, paste0("g", 1:10), B = 99,
+        nRandom = 19, BPPARAM = sp))
+    expect_equal(metadata(res)$sigCondInfo$K, 0L)
+    expect_true(all(metadata(res)$sigCond$pvalue > 0))
+    gl <- suppressMessages(sigGlobal(se0, paste0("g", 1:10), K = 0))
+    expect_equal(nrow(metadata(gl)$sigGlobal), 0)
 })

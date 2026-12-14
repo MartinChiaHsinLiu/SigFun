@@ -23,7 +23,8 @@ Default 20.}
 }
 \value{
 A list with \code{K} (the default: BN when there are at least 60
-samples, PA otherwise, at least 1 and at most floor(n / 5)), \code{rule}
+samples, PA otherwise, at most floor(n / 5); 0 means no global axis is
+removed), \code{rule}
 (the rule behind \code{K}), \code{PA}, \code{BN}, \code{ER} (the
 uncapped values of each rule) and \code{eigen} (sample-space eigenvalues).
 }

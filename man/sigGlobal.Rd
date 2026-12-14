@@ -48,7 +48,8 @@ expression variance), \code{corSig} (correlation with the signature),
 \code{r2Cum} (cumulative share of the signature variance),
 \code{corLoadMean} and \code{corLoadSD} (correlation of the gene
 loadings with gene mean and SD: values near 1 point to an intensity or
-technical axis) and, with \code{t2g}, \code{topSets}.
+technical axis) and, with \code{t2g}, \code{topSets}. With K = 0 the
+table has no rows.
 }
 \description{
 Describes the K global axes that \code{\link{sigCondTest}}

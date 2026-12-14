@@ -12,6 +12,17 @@
     }, character(1))
 }
 
+## Empty sigGlobal table (K = 0), with the same columns as for K > 0.
+.scGlobalEmpty <- function(sets) {
+    out <- data.frame(pc = integer(0), varShare = numeric(0),
+        corSig = numeric(0), r2Cum = numeric(0), corLoadMean = numeric(0),
+        corLoadSD = numeric(0))
+    if (!is.null(sets)) {
+        out$topSets <- character(0)
+    }
+    out
+}
+
 #' @title Describe the Global Axes
 #' @description Describes the K global axes that \code{\link{sigCondTest}}
 #' conditions on: their share of the expression variance, their
@@ -30,7 +41,8 @@
 #' \code{r2Cum} (cumulative share of the signature variance),
 #' \code{corLoadMean} and \code{corLoadSD} (correlation of the gene
 #' loadings with gene mean and SD: values near 1 point to an intensity or
-#' technical axis) and, with \code{t2g}, \code{topSets}.
+#' technical axis) and, with \code{t2g}, \code{topSets}. With K = 0 the
+#' table has no rows.
 #'
 #' @export
 #' @examples
@@ -50,6 +62,11 @@ sigGlobal <- function(seData, sigGenes, K = NULL, t2g = NULL, nTop = 3,
         maxSize)
     xs <- .scCenter(inp$x)
     k <- .scResolveK(xs, inp$a, K)$K
+    if (k == 0) {
+        cli::cli_inform("K = 0: no global axis to annotate.")
+        S4Vectors::metadata(seData)$sigGlobal <- .scGlobalEmpty(inp$sets)
+        return(seData)
+    }
     keep <- .scKeep(ncol(xs), inp$a)
     sv <- svd(xs[, keep, drop = FALSE], nu = k, nv = k)
     u <- sv$u[, seq_len(k), drop = FALSE]
