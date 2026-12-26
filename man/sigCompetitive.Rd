@@ -9,12 +9,14 @@ sigCompetitive(
   t2g,
   sigGenes,
   K = NULL,
-  nRandom = 999,
+  nRandom = 9999,
+  method = c("matched", "uniform"),
   sigCol = "value",
   assayName = 1,
   minSize = 10,
   maxSize = 500,
   randomGenes = NULL,
+  alpha = 0.05,
   BPPARAM = BiocParallel::bpparam()
 )
 }
@@ -34,7 +36,13 @@ row names of the assay.}
 \item{K}{Number of global axes. \code{NULL} (default) uses
 \code{\link{sigChooseK}}.}
 
-\item{nRandom}{Number of random signatures. Default 999.}
+\item{nRandom}{Number of random signatures. Default 9999: with the
+rank p, the smallest possible p is 1 / (nRandom + 1), and the
+Benjamini-Hochberg step over m sets needs p-values down to about
+alpha / m, so a warning is given when nRandom + 1 < 2 m / alpha.}
+
+\item{method}{\code{"matched"} (default) or \code{"uniform"}; see
+Details.}
 
 \item{sigCol}{Column of \code{colData} holding the signature. Default
 \code{"value"}.}
@@ -48,14 +56,19 @@ the signature genes) are skipped. Defaults 10 and 500.}
 assay), one per random signature, to reproduce a given draw; overrides
 \code{nRandom}.}
 
+\item{alpha}{Level used only for the nRandom warning. Default 0.05.}
+
 \item{BPPARAM}{A \code{BiocParallelParam} for the random signatures.}
 }
 \value{
 \code{seData} with \code{metadata} entry \code{sigCompetitive}, a
 data frame with \code{ID}, \code{stat} (statistic of the signature),
-\code{pComp} (empirical p, share of random signatures at least as
-large), \code{z} (standardized log statistic), \code{pZ} (normal p of
-\code{z}) and \code{pZ.adjust} (Benjamini-Hochberg).
+\code{pComp} (rank p of \code{stat} among the random signatures),
+\code{z} (standardized log statistic), \code{pZ} (normal p of
+\code{z}), \code{d} (method \code{"matched"} only: \code{z} minus its
+median over the sets), \code{pZ.adjust}, \code{pSpec} (the p-value of
+the method: rank p of \code{d} for \code{"matched"}, \code{pZ} for
+\code{"uniform"}) and \code{pSpec.adjust} (Benjamini-Hochberg).
 }
 \description{
 For every gene set, compares the conditional association
@@ -71,9 +84,24 @@ A random signature is built from random genes outside the
 signature: the mean z-score of the genes; for a binary signature the
 samples with the highest n1 scores are set to 1, where n1 is the number
 of samples with S = 1. The genes of each signature, real or random, are
-removed from Z and from every set. \code{pZ} resolves small p-values
-that \code{pComp} cannot with \code{nRandom} draws. Random draws: call
+removed from Z and from every set. Random draws: call
 \code{set.seed()} first for reproducible results.
+
+\code{method = "matched"}: each random signature takes, for every
+signature gene, a random non-signature gene of similar mean expression
+and residual connectivity (5 x 5 strata; connectivity = share of the
+gene's variance, after removing the global axes, explained by the top 50
+residual principal components). The comparison uses \code{d}, which also
+removes the signature's typical association with all sets, and the rank
+p. Signature genes are usually highly expressed, highly connected genes,
+and a uniform reference does not account for that: in simulations built
+from five real data sets, scores of such genes with no specific link to a
+set were called specific 9-19\\% of the time at the 5\\% level with
+\code{"uniform"}, and 5\\% with \code{"matched"}. The matched reference
+assumes the signature is a score of \code{sigGenes}.
+
+\code{method = "uniform"}: random genes drawn uniformly, normal p of
+\code{z} (the method of SigFun 0.99.12), kept for comparison.
 }
 \examples{
 data("expr.data")

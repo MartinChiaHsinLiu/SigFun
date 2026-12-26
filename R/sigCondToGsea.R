@@ -23,7 +23,8 @@
             100 * lengths(core) / tab$setSize),
         core_enrichment = vapply(core, paste, character(1), collapse = "/"),
         row.names = tab$ID)
-    extra <- intersect(c("stat", "z", "pZ", "pZ.adjust", "significant"),
+    extra <- intersect(c("stat", "z", "d", "pZ", "pZ.adjust", "pSpec",
+        "pSpec.adjust", "significant"),
         names(tab))
     cbind(out, tab[, extra, drop = FALSE])
 }
@@ -57,8 +58,9 @@
 #'   signed normal score of the conditional p-value (the sign of
 #'   \code{enrichmentScore}); \code{core_enrichment} lists the genes that
 #'   account for \code{coreShare} of the set statistic. Columns
-#'   \code{stat}, \code{z}, \code{pZ}, \code{pZ.adjust} and
-#'   \code{significant} are added when present. The ranked gene list is
+#'   \code{stat}, \code{z}, \code{d}, \code{pZ}, \code{pZ.adjust},
+#'   \code{pSpec}, \code{pSpec.adjust} and \code{significant} are added
+#'   when present. The ranked gene list is
 #'   the conditional correlation.
 #' }
 #'

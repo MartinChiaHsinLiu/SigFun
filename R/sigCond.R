@@ -8,7 +8,9 @@
 #'
 #' @inheritParams sigCondTest
 #' @param nRandom Number of random signatures for
-#' \code{\link{sigCompetitive}}. Default 999.
+#' \code{\link{sigCompetitive}}. Default 9999.
+#' @param method Reference of \code{\link{sigCompetitive}}:
+#' \code{"matched"} (default) or \code{"uniform"}.
 #' @param layers Logical. Also run \code{\link{sigLayers}} (200 random
 #' signatures). Default \code{TRUE}.
 #' @param alpha Threshold on the Benjamini-Hochberg adjusted p-values for
@@ -17,11 +19,12 @@
 #' @return \code{seData} with the \code{metadata} entries of the functions
 #' above and \code{sigCond}, a data frame with one row per gene set:
 #' \code{ID}, \code{setSize}, \code{stat}, \code{pvalue}, \code{p.adjust}
-#' (conditional test), \code{pComp}, \code{z}, \code{pZ}, \code{pZ.adjust}
-#' (comparison with random signatures) and \code{significant}
-#' (\code{p.adjust < alpha} and \code{pZ.adjust < alpha}: the set is
-#' associated with the signature beyond the global axes, and more strongly
-#' than with random signatures of the same size).
+#' (conditional test), \code{pComp}, \code{z}, \code{d}, \code{pZ},
+#' \code{pSpec}, \code{pSpec.adjust} (comparison with random signatures)
+#' and \code{significant} (\code{p.adjust < alpha} and
+#' \code{pSpec.adjust < alpha}: the set is associated with the signature
+#' beyond the global axes, and more strongly than with random signatures
+#' built from comparable genes).
 #'
 #' @details Random numbers are used by the K rule, the CRT and the random
 #' signatures; call \code{set.seed()} first for reproducible results.
@@ -42,15 +45,16 @@
 #'     nRandom = 19, layers = FALSE, BPPARAM = BiocParallel::SerialParam())
 #' head(S4Vectors::metadata(res)$sigCond)
 sigCond <- function(seData, t2g, sigGenes, K = NULL, B = NULL,
-    nRandom = 999, layers = TRUE, alpha = 0.05, sigCol = "value",
-    assayName = 1, minSize = 10, maxSize = 500,
-    BPPARAM = BiocParallel::bpparam()) {
+    nRandom = 9999, method = c("matched", "uniform"), layers = TRUE,
+    alpha = 0.05, sigCol = "value", assayName = 1, minSize = 10,
+    maxSize = 500, BPPARAM = BiocParallel::bpparam()) {
+    method <- match.arg(method)
     inp <- .scInput(seData, sigGenes, t2g, sigCol, assayName, minSize,
         maxSize)
     kk <- .scResolveK(.scCenter(inp$x), inp$a, K)
     tst <- .scCondCore(inp$x, inp$s, inp$sets, inp$a, kk, B, NULL, BPPARAM)
     cmp <- .scCompetitiveCore(inp$x, inp$s, inp$setsFull, inp$a, kk$K,
-        nRandom, NULL, BPPARAM)
+        nRandom, NULL, BPPARAM, method, alpha)
     seData <- .scStoreTest(seData, tst)
     md <- S4Vectors::metadata(seData)
     md$sigCompetitive <- cmp
@@ -65,10 +69,11 @@ sigCond <- function(seData, t2g, sigGenes, K = NULL, B = NULL,
 
 .scMergeResults <- function(tst, cmp, alpha) {
     keep <- c("ID", "setSize", "stat", "pvalue", "p.adjust")
-    out <- merge(tst[, keep], cmp[, c("ID", "pComp", "z", "pZ",
-        "pZ.adjust")], by = "ID", sort = FALSE)
-    out$significant <- out$p.adjust < alpha & out$pZ.adjust < alpha
-    out <- out[order(!out$significant, out$pvalue, -out$z), ]
+    ck <- intersect(c("ID", "pComp", "z", "d", "pZ", "pZ.adjust", "pSpec",
+        "pSpec.adjust"), names(cmp))
+    out <- merge(tst[, keep], cmp[, ck], by = "ID", sort = FALSE)
+    out$significant <- out$p.adjust < alpha & out$pSpec.adjust < alpha
+    out <- out[order(!out$significant, out$pvalue, out$pSpec), ]
     rownames(out) <- NULL
     out
 }

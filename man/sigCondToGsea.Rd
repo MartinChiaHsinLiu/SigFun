@@ -27,8 +27,9 @@ mean conditional correlation of the set's genes; \code{NES} is the
 signed normal score of the conditional p-value (the sign of
 \code{enrichmentScore}); \code{core_enrichment} lists the genes that
 account for \code{coreShare} of the set statistic. Columns
-\code{stat}, \code{z}, \code{pZ}, \code{pZ.adjust} and
-\code{significant} are added when present. The ranked gene list is
+\code{stat}, \code{z}, \code{d}, \code{pZ}, \code{pZ.adjust},
+\code{pSpec}, \code{pSpec.adjust} and \code{significant} are added
+when present. The ranked gene list is
 the conditional correlation.
 }
 }

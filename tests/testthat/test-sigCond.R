@@ -109,8 +109,10 @@ test_that("sigCond merges the test and the random comparison", {
     res <- suppressMessages(sigCond(seBin, hm, SIG_GENES, K = 3, B = 19,
         nRandom = 9, layers = FALSE, BPPARAM = sp))
     tab <- metadata(res)$sigCond
-    expect_true(all(c("pvalue", "p.adjust", "pZ", "pZ.adjust",
-        "significant") %in% names(tab)))
+    expect_true(all(c("pvalue", "p.adjust", "pZ", "pZ.adjust", "d",
+        "pSpec", "pSpec.adjust", "significant") %in% names(tab)))
+    expect_equal(tab$significant, tab$p.adjust < 0.05 &
+        tab$pSpec.adjust < 0.05)
     expect_type(tab$significant, "logical")
     expect_true(all(c("sigCondTest", "sigCompetitive") %in%
         names(metadata(res))))
@@ -160,6 +162,24 @@ test_that("forked workers give the same result as serial", {
     r2 <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
         nRandom = 9, BPPARAM = BiocParallel::MulticoreParam(2)))
     expect_equal(metadata(r1)$sigCompetitive, metadata(r2)$sigCompetitive)
+})
+
+test_that("matched and uniform references", {
+    set.seed(9)
+    rm <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
+        nRandom = 19, BPPARAM = sp))
+    cm <- metadata(rm)$sigCompetitive
+    expect_equal(attr(cm, "method"), "matched")
+    expect_true(all(cm$pSpec >= 1 / 20 & cm$pSpec <= 1))
+    expect_equal(cm$d, cm$z - stats::median(cm$z))
+    set.seed(9)
+    ru <- suppressMessages(sigCompetitive(seBin, hm, SIG_GENES, K = 3,
+        nRandom = 19, method = "uniform", BPPARAM = sp))
+    cu <- metadata(ru)$sigCompetitive
+    expect_equal(cu$pSpec, cu$pZ)
+    expect_false("d" %in% names(cu))
+    expect_message(sigCompetitive(seBin, hm, SIG_GENES, K = 3, nRandom = 9,
+        BPPARAM = sp), "smallest p")
 })
 
 test_that("K = 0 (no global axis) works throughout", {

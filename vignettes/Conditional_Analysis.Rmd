@@ -74,11 +74,13 @@ table(seData$value)
 # One call: `sigCond()`
 
 The number of resamples and random signatures below is reduced to keep the
-vignette fast; the defaults are `B = 1999` and `nRandom = 999`.
+vignette fast; the defaults are `B = 1999` and `nRandom = 9999`. With 50
+sets, `nRandom = 1999` is the smallest number that lets the rank p-values
+of the comparison with random signatures pass the Benjamini-Hochberg step.
 
 ```{r sigCond, message=FALSE}
 set.seed(1)
-res <- sigCond(seData, hallmark, SIG_GENES, B = 499, nRandom = 199,
+res <- sigCond(seData, hallmark, SIG_GENES, B = 499, nRandom = 1999,
     layers = FALSE, BPPARAM = BiocParallel::SerialParam())
 S4Vectors::metadata(res)$sigCondInfo[c("K", "kRule", "fit", "r2Glob")]
 head(S4Vectors::metadata(res)$sigCond, 6)
@@ -87,9 +89,17 @@ head(S4Vectors::metadata(res)$sigCond, 6)
 `K` is chosen by the Bai-Ng criterion (parallel analysis with fewer than 60
 samples) and is at most n / 5. `r2Glob` is the share of the signature
 variance explained by the global axes. In the result table, `pvalue` and
-`p.adjust` belong to the conditional test, `pZ` and `pZ.adjust` to the
-comparison with random signatures, and `significant` requires both adjusted
-p-values below 0.05.
+`p.adjust` belong to the conditional test, `pSpec` and `pSpec.adjust` to
+the comparison with random signatures, and `significant` requires both
+adjusted p-values below 0.05.
+
+The random signatures are matched to the signature genes on mean expression
+and residual connectivity (`method = "matched"`, the default), and the
+comparison uses `d`, the standardized statistic minus its median over the
+sets. Signature genes are usually highly expressed hub genes; random genes
+drawn uniformly (`method = "uniform"`, the method of earlier versions) are
+not, and scores made of hub genes are then called specific too often. The
+matched reference assumes that the signature is a score of `SIG_GENES`.
 
 # Step by step
 
@@ -129,10 +139,10 @@ head(S4Vectors::metadata(res)$sigCondTest, 5)
 
 ```{r competitive, message=FALSE}
 set.seed(4)
-res <- sigCompetitive(seData, hallmark, SIG_GENES, K = kk$K, nRandom = 199,
+res <- sigCompetitive(seData, hallmark, SIG_GENES, K = kk$K, nRandom = 1999,
     BPPARAM = BiocParallel::SerialParam())
-head(S4Vectors::metadata(res)$sigCompetitive[order(-S4Vectors::metadata(
-    res)$sigCompetitive$z), ], 5)
+cmp <- S4Vectors::metadata(res)$sigCompetitive
+head(cmp[order(cmp$pSpec, -cmp$d), ], 5)
 ```
 
 ## Global, neighbourhood and specific layers
@@ -160,7 +170,7 @@ itself is not directional, so the sign is a summary only.
 
 ```{r plots, message=FALSE, fig.width=7, fig.height=5}
 set.seed(1)
-res <- sigCond(seData, hallmark, SIG_GENES, B = 499, nRandom = 199,
+res <- sigCond(seData, hallmark, SIG_GENES, B = 499, nRandom = 1999,
     layers = FALSE, BPPARAM = BiocParallel::SerialParam())
 resPlot <- sigCondToGsea(res)
 barPlot(resPlot, topN = 6)$barPlot

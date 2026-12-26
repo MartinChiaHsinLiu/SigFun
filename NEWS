@@ -1,3 +1,18 @@
+Changes in version 0.99.13 (2026-12-26)
++ sigCompetitive() and sigCond(): the random signatures are now matched to
+  the signature genes on mean expression and residual connectivity
+  (method = "matched", the default), the comparison uses d (the
+  standardized statistic minus its median over the sets) and its rank
+  p-value (pSpec), with nRandom = 9999 by default. The uniform reference of
+  0.99.12 (normal p of z) was anti-conservative for scores made of highly
+  expressed, highly connected genes; it is kept as method = "uniform".
++ sigCond(): significant now uses pSpec.adjust; new columns d, pSpec,
+  pSpec.adjust. A warning is given when nRandom is too small for the
+  Benjamini-Hochberg step over the number of sets.
++ The random-signature statistic is computed from the n x n Gram matrix
+  (one eigendecomposition per random signature instead of one SVD of the
+  n x p matrix), about 100 times faster with the same values.
+
 Changes in version 0.99.12 (2026-12-11)
 + New conditional workflow: sigCond() tests every gene set for association
   with the signature after removing the global expression axes (top-K

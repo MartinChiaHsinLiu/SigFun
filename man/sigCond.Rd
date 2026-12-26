@@ -10,7 +10,8 @@ sigCond(
   sigGenes,
   K = NULL,
   B = NULL,
-  nRandom = 999,
+  nRandom = 9999,
+  method = c("matched", "uniform"),
   layers = TRUE,
   alpha = 0.05,
   sigCol = "value",
@@ -41,7 +42,10 @@ signature (refitted conditional randomization test) and 0 for a
 continuous signature (the exact rotation p-value needs no resampling).}
 
 \item{nRandom}{Number of random signatures for
-\code{\link{sigCompetitive}}. Default 999.}
+\code{\link{sigCompetitive}}. Default 9999.}
+
+\item{method}{Reference of \code{\link{sigCompetitive}}:
+\code{"matched"} (default) or \code{"uniform"}.}
 
 \item{layers}{Logical. Also run \code{\link{sigLayers}} (200 random
 signatures). Default \code{TRUE}.}
@@ -63,11 +67,12 @@ the signature genes) are skipped. Defaults 10 and 500.}
 \code{seData} with the \code{metadata} entries of the functions
 above and \code{sigCond}, a data frame with one row per gene set:
 \code{ID}, \code{setSize}, \code{stat}, \code{pvalue}, \code{p.adjust}
-(conditional test), \code{pComp}, \code{z}, \code{pZ}, \code{pZ.adjust}
-(comparison with random signatures) and \code{significant}
-(\code{p.adjust < alpha} and \code{pZ.adjust < alpha}: the set is
-associated with the signature beyond the global axes, and more strongly
-than with random signatures of the same size).
+(conditional test), \code{pComp}, \code{z}, \code{d}, \code{pZ},
+\code{pSpec}, \code{pSpec.adjust} (comparison with random signatures)
+and \code{significant} (\code{p.adjust < alpha} and
+\code{pSpec.adjust < alpha}: the set is associated with the signature
+beyond the global axes, and more strongly than with random signatures
+built from comparable genes).
 }
 \description{
 Runs the whole conditional workflow in one call: chooses K
